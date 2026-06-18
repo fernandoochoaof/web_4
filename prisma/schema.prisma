@@ -1,0 +1,209 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// USER (Admin Access)
+// ─────────────────────────────────────────────
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // Hashed
+  name      String
+  role      Role     @default(ADMIN)
+  isActive  Boolean  @default(true)
+  
+  // Seguridad 2FA
+  twoFactorSecret  String?
+  twoFactorEnabled Boolean @default(false)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum Role {
+  ADMIN
+  SUPERADMIN
+}
+
+// ─────────────────────────────────────────────
+// SITE SETTINGS (Hero customization)
+// ─────────────────────────────────────────────
+model HeroSettings {
+  id              String   @id @default("hero-main")
+  
+  // Configuración de Marca (Logo)
+  logoText        String   @default("ARKO")
+  logoFontSize    String   @default("text-2xl")
+  logoFontFamily  String   @default("font-montserrat")
+  logoFontWeight  String   @default("font-black")
+  logoItalic      Boolean  @default(true)
+  logoTextColor   String   @default("text-white") // text-white o text-black
+
+  title           String   @default("Reinventa tu espacio.")
+  titleColor      String   @default("text-white")
+  subtitle        String   @default("Muebles modulares diseñados para la vida moderna.")
+  subtitleColor   String   @default("text-slate-300")
+  backgroundColor String   @default("#0f172a")
+  
+  // ... rest
+  titleFontSize      String   @default("text-5xl lg:text-8xl")
+  subtitleFontSize   String   @default("text-lg")
+  titleFontFamily    String   @default("font-montserrat")
+  subtitleFontFamily String   @default("font-sans")
+  containerWidth     String   @default("max-w-2xl")
+  
+  // Nuevos campos para negritas e itálica
+  titleFontWeight    String   @default("font-black")
+  titleItalic        Boolean  @default(true)
+  subtitleFontWeight String   @default("font-medium")
+  subtitleItalic     Boolean  @default(false)
+  
+  slides       Json     @default("[]") 
+  
+  updatedAt    DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────
+// FOOTER SETTINGS
+// ─────────────────────────────────────────────
+model FooterSettings {
+  id              String   @id @default("footer-main")
+  backgroundColor String   @default("#0f172a")
+  description     String   @default("Ebanistería y diseño industrial de precisión. Fabricamos el futuro en la Ciudad de México.")
+  email           String   @default("contacto@arko.com")
+  phone           String   @default("")
+  address         String   @default("CDMX, México")
+  textColor       String   @default("text-white") // text-white o text-black
+
+  // Tipografía
+  fontFamily      String   @default("font-sans")
+  fontSize        String   @default("text-sm")
+  fontWeight      String   @default("font-medium")
+  italic          Boolean  @default(false)
+
+  updatedAt       DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────
+// CUSTOMER (Store Access)
+// ─────────────────────────────────────────────
+model Customer {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // Hashed
+  firstName String
+  lastName  String
+  phone     String?
+  
+  // Dirección
+  street        String?
+  extNumber     String?
+  intNumber     String?
+  municipality  String?
+  state         String?
+  zipCode       String?
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+}
+
+// ─────────────────────────────────────────────
+// PRODUCT
+// ─────────────────────────────────────────────
+model Product {
+  id          String   @id @default(cuid())
+  sku         String   @unique
+  name        String
+  description String?
+  price       Decimal  @db.Decimal(10, 2)
+  stock       Int      @default(0)
+  images      String[] @default([])
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  collections Collection[]
+  orderItems  OrderItem[]
+
+  @@index([sku])
+  @@index([isActive])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────
+// COLLECTION
+// ─────────────────────────────────────────────
+model Collection {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  imageUrl    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products Product[]
+
+  @@index([slug])
+}
+
+// ─────────────────────────────────────────────
+// ORDER
+// ─────────────────────────────────────────────
+model Order {
+  id                String      @id @default(cuid())
+  mpPaymentId       String?     @unique // ID de pago de MercadoPago
+  mpPreferenceId    String?
+  status            OrderStatus @default(PENDING)
+  total             Decimal     @db.Decimal(10, 2)
+  customerEmail     String
+  customerName      String
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  items OrderItem[]
+
+  @@index([status])
+  @@index([customerEmail])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────
+// ORDER ITEM (junction: Order ↔ Product)
+// ─────────────────────────────────────────────
+model OrderItem {
+  id        String  @id @default(cuid())
+  quantity  Int
+  unitPrice Decimal @db.Decimal(10, 2)
+
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// ─────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────
+enum OrderStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
